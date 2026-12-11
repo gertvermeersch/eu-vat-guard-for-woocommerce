@@ -16,7 +16,7 @@
   - Fields can be set as required or optional via the admin settings.
 
 - **EU VAT Number Validation**
-  - Offline (format/structure) validation for all EU VAT numbers.
+  - Offline (format/structure) validation for all EU VAT numbers and Northern Ireland (XI) numbers.
   - Optional real-time validation with the official [VIES](https://ec.europa.eu/taxation_customs/vies/) webservice.
   - Option to allow checkout if VIES is unavailable (configurable in settings).
 
@@ -119,9 +119,13 @@ php compile-translations.php
 This plugin uses:
 - **Text Domain**: `eu-vat-guard-for-woocommerce`
 - **Plugin Slug**: `eu-vat-guard-for-woocommerce`
-- **Stable Tag**: `1.5.4`
+- **Stable Tag**: `1.5.5`
 
 ## Changelog
+
+### Version 1.5.5 — 11 December 2026
+
+- **New**: Northern Ireland (XI) VAT numbers are accepted, validated in VIES and exempted like EU VAT numbers (billing country United Kingdom)
 
 ### Version 1.5.4 — 26 November 2026
 

@@ -12,6 +12,7 @@ class VAT_Guard_Helper
      * Convert a VAT country prefix to the matching WooCommerce country code.
      *
      * Greece uses EL as its EU VAT prefix, while WooCommerce stores Greece as GR.
+     * Northern Ireland uses XI for EU goods trade, while WooCommerce stores it as GB.
      *
      * @param string $vat_country VAT country prefix.
      * @return string WooCommerce country code.
@@ -19,8 +20,12 @@ class VAT_Guard_Helper
     public static function vat_country_to_woocommerce_country($vat_country)
     {
         $vat_country = strtoupper($vat_country);
+        $map         = array(
+            'EL' => 'GR',
+            'XI' => 'GB',
+        );
 
-        return $vat_country === 'EL' ? 'GR' : $vat_country;
+        return $map[$vat_country] ?? $vat_country;
     }
 
     /**
@@ -75,7 +80,8 @@ class VAT_Guard_Helper
             'RO',
             'SE',
             'SI',
-            'SK'
+            'SK',
+            'XI', // Northern Ireland (goods trade under the Windsor Framework).
         ];
         $country = substr($vat, 0, 2);
 		if ( ! in_array( $country, $eu_countries, true ) ) {
@@ -111,6 +117,7 @@ class VAT_Guard_Helper
             'SE' => '/^SE\d{12}$/',                  // Sweden - 12 digits (not ending in 01)
             'SI' => '/^SI\d{8}$/',                   // Slovenia - 8 digits
             'SK' => '/^SK\d{10}$/',                  // Slovakia - 10 digits
+            'XI' => '/^XI(\d{9}|\d{12})$/',          // Northern Ireland - 9 or 12 digits
         ];
         if (isset($patterns[$country]) && preg_match($patterns[$country], $vat) !== 1) {
             $error_message = __('Please enter a valid EU VAT number.', 'eu-vat-guard-for-woocommerce');

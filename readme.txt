@@ -5,7 +5,7 @@ Requires: woocommerce
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.5.4
+Stable tag: 1.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,7 @@ VAT exemption is automatically applied when ALL conditions are met:
 * Customer registration and account pages
 * Admin order management
 * Email notifications
-* All 27 EU member states VAT formats
+* All 27 EU member states VAT formats, plus Northern Ireland (XI)
 * VIES real-time validation (optional)
 * PDF invoice integration (WooCommerce PDF Invoices & Packing Slips)
 * Advanced customization options
@@ -64,7 +64,7 @@ Yes! The plugin fully supports both classic WooCommerce checkout and the new blo
 
 = What VAT number formats are supported? =
 
-All 27 EU member states VAT number formats are supported with proper validation.
+All 27 EU member states VAT number formats are supported with proper validation, as well as Northern Ireland (XI) numbers, which follow EU VAT rules for goods under the Windsor Framework.
 
 = Is VIES validation required? =
 
@@ -82,6 +82,9 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 4. VAT information displayed in order admin
 
 == Changelog ==
+
+= 1.5.5 =
+* **New** - Northern Ireland (XI) VAT numbers are accepted, validated in VIES and exempted like EU VAT numbers (billing country United Kingdom)
 
 = 1.5.4 =
 * **Fixed** - VAT exemption notice is visible again in the block-based checkout order summary (WooCommerce 11.3+)
@@ -253,6 +256,9 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 * Admin settings interface
 
 == Upgrade Notice ==
+
+= 1.5.5 =
+Adds support for Northern Ireland (XI) VAT numbers.
 
 = 1.5.4 =
 Restores the VAT exemption notice in the block-based checkout on WooCommerce 11.3+ and adds WordPress 7.2 compatibility.
