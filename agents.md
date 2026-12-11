@@ -308,6 +308,12 @@ Non-EU countries (Norway, UK, Switzerland) are planned as a Pro feature; see `eu
 
 ---
 
+## Testing
+
+Run `php tests/run-tests.php` from the plugin folder after every change; it must pass before a push. The git `pre-push` hook in `.githooks/` runs it and blocks the push on failure (enable with `git config core.hooksPath .githooks`). Add a test for every bug fix and new behaviour. See `tests/README.md`.
+
+---
+
 ## WordPress Coding Standards & Plugin Checker Compliance
 
 This plugin must pass the [WordPress Plugin Check](https://wordpress.org/plugins/plugin-check/) (PCP) tool and comply with the [WordPress Coding Standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/) (WPCS). All new code must follow these rules. Violations will block a WordPress.org submission or review.
