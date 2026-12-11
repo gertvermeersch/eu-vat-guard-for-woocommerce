@@ -107,7 +107,12 @@ Key methods:
 Shared validation and data-retrieval utilities. Used by both free and Pro plugins.
 
 Key methods:
-- `is_valid_eu_vat_number($vat, $country)` — format + optional VIES check
+- `is_valid_eu_vat_number($vat, &$error_message)` — format + optional VIES check; numbers of a registered non-EU type go to that type's validator instead
+- `get_vat_number_types()` / `get_vat_number_type($vat)` / `get_vat_prefix($vat)` — non-EU number types registered by Pro
+- `get_vat_woocommerce_countries($vat)` — all WooCommerce countries a number belongs to (`CHE` → CH, LI); use this for country checks
+- `is_order_eligible_for_vat_exemption($order, $vat)` — order-level decision (admin edit), runs `eu_vat_guard_exemption_decision`
+- `is_order_exempt_by_plugin($order)` — exempt meta `yes` plus a VAT number or a recorded legal basis
+- `update_order_vat_basis($order, $is_exempt)` / `get_order_vat_basis($order)` / `get_order_exemption_message($order)` — legal basis and its invoice note
 - `get_order_vat_number($order)` — retrieves from order meta (handles both classic and block checkout meta keys)
 - `sanitize_vat_field($vat)` — strips special chars, uppercases
 
@@ -142,17 +147,19 @@ Contains hardcoded EU VAT rate data. Admin UI to bulk-create WooCommerce tax rat
 1. Customer enters VAT number at checkout / registration
 2. JavaScript (vat-guard-checkout.js) sanitizes input
 3. Server-side: VAT_Guard_Helper::is_valid_eu_vat_number()
-   a. Country-specific regex validation (all 27 EU members)
-   b. apply_filters('eu_vat_guard_pre_validate_vat_number') — allows short-circuit (Pro caches)
-   c. If VIES required: VAT_Guard_VIES::check_vat()
-   d. apply_filters('eu_vat_guard_validate_vat_number') — post-validation
-4. If valid and VAT country ≠ shop country and not local pickup:
-   a. WC customer set as VAT exempt
-   b. All taxes removed from cart
-   c. Order meta: _eu_vat_guard_order_vat_exempt = 'yes'
-   d. do_action('eu_vat_guard_vat_exemption_applied', $order_id, $data)
-5. Order saved with VAT meta
-6. Email sent with VAT number and exemption status
+   a. Registered non-EU type (`eu_vat_guard_vat_number_types`)? → its validator decides; b–d are skipped
+   b. Country-specific regex validation (all 27 EU members + XI)
+   c. apply_filters('eu_vat_guard_pre_validate_vat_number') — allows short-circuit (Pro caches)
+   d. If VIES required: VAT_Guard_VIES::check_vat()
+   e. apply_filters('eu_vat_guard_validate_vat_number') — post-validation
+4. Billing and delivery country must be among the number's countries (otherwise an error)
+5. Local pickup → never exempt
+6. Default decision: valid number whose countries do not include the shop's → exempt
+7. apply_filters('eu_vat_guard_exemption_decision') — also runs WITHOUT a VAT number, so Pro can exempt consumer exports
+8. If exempt: WC customer set as VAT exempt, all taxes removed from the cart
+9. Order saved: VAT number (if any), _eu_vat_guard_order_vat_exempt, _eu_vat_guard_order_vat_basis;
+   do_action('eu_vat_guard_vat_exemption_applied', $order_id, $data) — classic and block checkout
+10. Order view, emails and PDF show the basis note, or the configured exemption message
 ```
 
 ---
@@ -166,14 +173,22 @@ Contains hardcoded EU VAT rate data. Admin UI to bulk-create WooCommerce tax rat
 | `eu_vat_guard_customer_vat_updated` | `$customer_id, $data[]` | After VAT saved on account/registration |
 | `eu_vat_guard_admin_page_content` | `$tab` | In admin settings (Pro plugin extends via this) |
 
+`eu_vat_guard_vat_exemption_applied` data: `vat_number` ('' for an exemption without one), `vat_country` (prefix, e.g. `DE`, `CHE`), `billing_country`, `shipping_country`, `shop_base_country`, `vat_basis`.
+
 ### Filters
 | Filter | Args | Purpose |
 |---|---|---|
-| `eu_vat_guard_pre_validate_vat_number` | `$result, $vat, $country` | Short-circuit validation (return bool to skip VIES) |
-| `eu_vat_guard_validate_vat_number` | `$result, $vat, $country` | Post-validation override |
-| `eu_vat_guard_vat_exempt_countries` | `$countries[]` | Modify exempt country list |
+| `eu_vat_guard_pre_validate_vat_number` | `$result, $vat` | Short-circuit EU validation (return bool to skip VIES) |
+| `eu_vat_guard_validate_vat_number` | `$result, $vat, $country` | Post-validation override (EU numbers) |
+| `eu_vat_guard_vat_number_types` | `$types[]` | Register non-EU number types: `prefix => ['countries' => [...], 'validate' => callable($vat): true\|WP_Error]`. EU prefixes cannot be overridden |
+| `eu_vat_guard_vat_country_map` | `$map[]` | VAT prefix → WooCommerce country (`EL` → `GR`, `XI` → `GB`) |
+| `eu_vat_guard_exemption_decision` | `$is_exempt, $context[]` | Final exemption decision, with or without a VAT number. Context: `vat_number`, `vat_type`, `billing_country`, `shipping_country`, `destination_country`, `destination_postcode`, `shop_base_country`, plus `order` on order-level checks. Not run when exemption is disabled, a required number is missing, on validation errors or for local pickup |
+| `eu_vat_guard_order_vat_basis` | `$basis, $order, $is_exempt` | Legal basis stored on the order (default `eu_reverse_charge` with a number, `exempt` without) |
+| `eu_vat_guard_vat_basis_notes` | `$notes[]` | Invoice note per basis (`basis => text`), shown instead of the exemption message |
 | `eu_vat_guard_order_data` | `$data, $order` | Enhance order data before processing |
 | `eu_vat_guard_version_info` | `$info[]` | Add version info (Pro uses this) |
+
+There is no `eu_vat_guard_vat_exempt_countries` filter; use `eu_vat_guard_exemption_decision`.
 
 ---
 
@@ -204,6 +219,7 @@ All options use `get_option()` / `update_option()` with these keys:
 |---|---|
 | `_eu_vat_guard_order_vat_number` | VAT number on order (classic checkout) |
 | `_eu_vat_guard_order_vat_exempt` | `'yes'` if VAT exempt |
+| `_eu_vat_guard_order_vat_basis` | Legal basis of the exemption (`eu_reverse_charge`, `exempt`, or a basis set by Pro such as `export`) |
 | `_wc_other/eu-vat-guard/vat_number` | VAT number (WooCommerce Blocks format) |
 
 ### User Meta
@@ -285,11 +301,11 @@ Do not remove or rename any of the custom hooks without updating the Pro plugin.
 
 All 27 EU member states: AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK
 
-Plus Northern Ireland (`XI` prefix), which follows EU VAT rules for goods under the Windsor Framework. `XI` maps to WooCommerce country `GB` and is checked in VIES like EU numbers. The free plugin deliberately does not check that delivery is in Northern Ireland (postcode `BT…`): a delivery to Great Britain is an export instead of an intra-community supply, but the customer pays no VAT either way, and the free plugin records no legal basis. That distinction is planned for Pro (see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-requirements.md`, §8a). `GB` numbers are not accepted.
+Plus Northern Ireland (`XI` prefix), which follows EU VAT rules for goods under the Windsor Framework. `XI` maps to WooCommerce country `GB` and is checked in VIES like EU numbers. The free plugin deliberately does not check that delivery is in Northern Ireland (postcode `BT…`): a delivery to Great Britain is an export instead of an intra-community supply, but the customer pays no VAT either way, and the free plugin records the EU basis (`eu_reverse_charge`) for both. That distinction is planned for Pro (see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-requirements.md`, §8a). `GB` numbers are not accepted.
 
 Each country has a specific regex pattern for VAT format validation in `VAT_Guard_Helper::is_valid_eu_vat_number()`.
 
-Non-EU countries (Norway, UK, Switzerland) are planned as a Pro feature; see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-rules.md`.
+Non-EU countries (Norway, UK, Switzerland) are planned as a Pro feature; see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-rules.md`. The free plugin provides the hooks for it (number-type registry, exemption decision filter, legal basis) but validates no non-EU numbers itself.
 
 ---
 

@@ -351,45 +351,38 @@ class VAT_Guard
 			$vat_number = sanitize_text_field( wp_unslash( $_POST[ EU_VAT_GUARD_META_ORDER_VAT ] ) );
 		}
 
-        if (!empty($vat_number)) {
+		// Save VAT exemption status as order meta using WC()->customer->get_is_vat_exempt().
+		$is_exempt = ( WC()->customer && WC()->customer->get_is_vat_exempt() );
 
+		// An exemption without a VAT number (e.g. a consumer export decided by an extension) is recorded too.
+		if ( ! empty( $vat_number ) || $is_exempt ) {
 
 			// WooCommerce selects the authoritative HPOS or legacy order datastore.
 			$order = wc_get_order( $order_id );
 			if ( ! $order ) {
 				return;
 			}
-			$order->update_meta_data( EU_VAT_GUARD_META_ORDER_VAT, $vat_number );
-			$order->save_meta_data();
+			if ( ! empty( $vat_number ) ) {
+				$order->update_meta_data( EU_VAT_GUARD_META_ORDER_VAT, $vat_number );
+				$order->save_meta_data();
+			}
 
-            // Save VAT exemption status as order meta using WC()->customer->get_is_vat_exempt()
-            $is_exempt = (WC()->customer && WC()->customer->get_is_vat_exempt());
 			$order->update_meta_data( 'billing_is_vat_exempt', $is_exempt ? 'yes' : 'no' );
 
             if ($order) {
                 $order->update_meta_data(EU_VAT_GUARD_META_ORDER_EXEMPT, $is_exempt ? 'yes' : 'no');
+				$vat_basis = VAT_Guard_Helper::update_order_vat_basis( $order, $is_exempt );
 
                 // Notify Pro plugin when VAT exemption is applied to an actual order
                 if ($is_exempt) {
-                    $vat_country = substr(strtoupper(str_replace([' ', '-', '.'], '', $vat_number)), 0, 2);
-                    $shop_base_country = wc_get_base_location()['country'];
-                    $billing_country = $order->get_billing_country();
-                    $shipping_country = $order->get_shipping_country();
-
-                    do_action('eu_vat_guard_vat_exemption_applied', $order_id, array(
-                        'vat_number' => $vat_number,
-                        'vat_country' => $vat_country,
-                        'billing_country' => $billing_country,
-                        'shipping_country' => $shipping_country,
-                        'shop_base_country' => $shop_base_country
-                    ));
+					$this->fire_exemption_applied( $order, $vat_number, $vat_basis );
                 }
 
                 // Allow Pro plugin to add additional order data
                 $order_data = array(
                     'vat_number' => $vat_number,
                     'is_vat_exempt' => $is_exempt,
-                    'vat_country' => substr($vat_number, 0, 2)
+					'vat_country'   => '' !== (string) $vat_number ? VAT_Guard_Helper::get_vat_prefix( $vat_number ) : '',
                 );
                 $enhanced_order_data = apply_filters('eu_vat_guard_order_data', $order_data, $order);
 
@@ -412,7 +405,8 @@ class VAT_Guard
             if (!$customer_id && is_user_logged_in()) {
                 $customer_id = get_current_user_id();
             }
-            if ($customer_id) {
+			// A consumer exemption without a number must not clear the account's VAT number.
+			if ( $customer_id && ! empty( $vat_number ) ) {
                 $current_vat = get_user_meta($customer_id, EU_VAT_GUARD_META_VAT_NUMBER, true);
                 if ($vat_number !== $current_vat) {
                     update_user_meta($customer_id, EU_VAT_GUARD_META_VAT_NUMBER, $vat_number);
@@ -430,6 +424,28 @@ class VAT_Guard
 
 
 
+
+	/**
+	 * Notify extensions that an order was saved with a VAT exemption.
+	 *
+	 * @param \WC_Order $order      Exempt order.
+	 * @param string    $vat_number VAT number used, or '' for an exemption without one.
+	 * @param string    $vat_basis  Legal basis recorded on the order.
+	 */
+	public function fire_exemption_applied( $order, $vat_number, $vat_basis ) {
+		do_action(
+			'eu_vat_guard_vat_exemption_applied',
+			$order->get_id(),
+			array(
+				'vat_number'        => (string) $vat_number,
+				'vat_country'       => '' !== (string) $vat_number ? VAT_Guard_Helper::get_vat_prefix( $vat_number ) : '',
+				'billing_country'   => $order->get_billing_country(),
+				'shipping_country'  => $order->get_shipping_country(),
+				'shop_base_country' => wc_get_base_location()['country'],
+				'vat_basis'         => (string) $vat_basis,
+			)
+		);
+	}
 
 	/**
 	 * Extract VAT inputs from WooCommerce's normalized checkout data.
@@ -459,6 +475,10 @@ class VAT_Guard
 			'billing_country'  => isset( $data['billing_country'] ) && is_string( $data['billing_country'] ) ? sanitize_text_field( $data['billing_country'] ) : '',
 			'shipping_country' => isset( $data['shipping_country'] ) && is_string( $data['shipping_country'] ) ? sanitize_text_field( $data['shipping_country'] ) : '',
 			'shipping_methods' => $shipping_methods,
+			'postcodes'        => array(
+				'billing'  => isset( $data['billing_postcode'] ) && is_string( $data['billing_postcode'] ) ? sanitize_text_field( $data['billing_postcode'] ) : '',
+				'shipping' => isset( $data['shipping_postcode'] ) && is_string( $data['shipping_postcode'] ) ? sanitize_text_field( $data['shipping_postcode'] ) : '',
+			),
 		);
 	}
 
@@ -487,7 +507,8 @@ class VAT_Guard
 			$input['billing_country'],
 			$input['shipping_country'],
 			$error_messages,
-			$input['shipping_methods']
+			$input['shipping_methods'],
+			$input['postcodes']
 		);
 	}
 
@@ -550,9 +571,10 @@ class VAT_Guard
 	 * @param string     $shipping_country Shipping country code.
 	 * @param array      $error_messages   Validation error messages, passed by reference.
 	 * @param array|null $shipping_methods Explicit shipping choices, or null to use the request/session.
+	 * @param array|null $postcodes        Explicit 'billing' and 'shipping' postcodes, or null to use the customer.
 	 * @return bool True if VAT exempt, false otherwise.
 	 */
-	public function validate_and_set_vat_exemption( $vat, $billing_country = '', $shipping_country = '', &$error_messages = array(), $shipping_methods = null ) {
+	public function validate_and_set_vat_exemption( $vat, $billing_country = '', $shipping_country = '', &$error_messages = array(), $shipping_methods = null, $postcodes = null ) {
         $require_vat = get_option('eu_vat_guard_require_vat', 1);
 
         // Initialize error messages array if not provided
@@ -581,38 +603,35 @@ class VAT_Guard
             return false;
         }
 
-        // Step 2: If no VAT number provided (and not required), no exemption
-        if (empty($vat)) {
-            $this->set_customer_vat_exempt_status(false);
-            return false;
-        }
+		// Without a VAT number (and none required) the decision filter below still runs,
+		// so extensions can exempt consumer exports.
+		$vat_countries    = array();
+		$billing_country  = strtoupper( (string) $billing_country );
+		$shipping_country = strtoupper( (string) $shipping_country );
+		$country_to_check = '' !== $shipping_country ? $shipping_country : $billing_country;
 
-        // Step 3: Validate VAT number format and VIES (if enabled)
-        $vat_error_message = '';
-        if (!VAT_Guard_Helper::is_valid_eu_vat_number($vat, $vat_error_message)) {
-            $error_messages[] = $vat_error_message;
-            $this->set_customer_vat_exempt_status(false);
-            return false;
-        }
+		if ( ! empty( $vat ) ) {
+			// Step 3: Validate VAT number format and VIES (if enabled).
+			$vat_error_message = '';
+			if ( ! VAT_Guard_Helper::is_valid_eu_vat_number( $vat, $vat_error_message ) ) {
+				$error_messages[] = $vat_error_message;
+				$this->set_customer_vat_exempt_status( false );
+				return false;
+			}
 
-        // Step 4: Extract VAT country and validate country matching
-        $vat_country = substr(strtoupper(str_replace([' ', '-', '.'], '', $vat)), 0, 2);
-        $vat_woocommerce_country = VAT_Guard_Helper::vat_country_to_woocommerce_country($vat_country);
-
-        // Check billing country matches VAT country
-        if (!empty($billing_country) && strtoupper($billing_country) !== $vat_woocommerce_country) {
-            $error_messages[] = __('The billing country must match the country of the VAT number.', 'eu-vat-guard-for-woocommerce');
-            $this->set_customer_vat_exempt_status(false);
-            return false;
-        }
-
-        // Check shipping country matches VAT country (use shipping if different from billing)
-        $country_to_check = !empty($shipping_country) ? strtoupper($shipping_country) : strtoupper($billing_country);
-        if (!empty($country_to_check) && $country_to_check !== $vat_woocommerce_country) {
-            $error_messages[] = __('The shipping country must match the country of the VAT number.', 'eu-vat-guard-for-woocommerce');
-            $this->set_customer_vat_exempt_status(false);
-            return false;
-        }
+			// Step 4: The billing and delivery countries must be countries of the number.
+			$vat_countries = VAT_Guard_Helper::get_vat_woocommerce_countries( $vat );
+			if ( '' !== $billing_country && ! in_array( $billing_country, $vat_countries, true ) ) {
+				$error_messages[] = __( 'The billing country must match the country of the VAT number.', 'eu-vat-guard-for-woocommerce' );
+				$this->set_customer_vat_exempt_status( false );
+				return false;
+			}
+			if ( '' !== $country_to_check && ! in_array( $country_to_check, $vat_countries, true ) ) {
+				$error_messages[] = __( 'The shipping country must match the country of the VAT number.', 'eu-vat-guard-for-woocommerce' );
+				$this->set_customer_vat_exempt_status( false );
+				return false;
+			}
+		}
 
         // Step 5: Check shipping method - no exemption for local pickup
 		$chosen_methods = null === $shipping_methods ? $this->get_current_shipping_methods() : $shipping_methods;
@@ -628,13 +647,49 @@ class VAT_Guard
             return false;
         }
 
-        // Step 6: Check if this is a cross-border transaction (different from shop base country)
-        $shop_base_country = wc_get_base_location()['country'];
-        $is_cross_border = !empty($vat) && $vat_woocommerce_country && $vat_woocommerce_country !== $shop_base_country;
+		// Step 6: A valid number from another country than the shop's is exempt.
+		$shop_base_country = wc_get_base_location()['country'];
+		$is_exempt         = ! empty( $vat_countries ) && ! in_array( $shop_base_country, $vat_countries, true );
 
-        $this->set_customer_vat_exempt_status($is_cross_border);
+		if ( ! is_array( $postcodes ) ) {
+			$postcodes = array(
+				'billing'  => WC()->customer ? WC()->customer->get_billing_postcode() : '',
+				'shipping' => WC()->customer ? WC()->customer->get_shipping_postcode() : '',
+			);
+		}
+		$destination_postcode = '' !== $shipping_country ? ( $postcodes['shipping'] ?? '' ) : ( $postcodes['billing'] ?? '' );
 
-        return $is_cross_border;
+		/**
+		 * Filter the checkout exemption decision.
+		 *
+		 * Runs with and without a VAT number, after the number and its countries
+		 * passed validation. It does not run when exemption is disabled, when a
+		 * required number is missing, on validation errors or for local pickup.
+		 * The cart is available through WC()->cart.
+		 *
+		 * @param bool  $is_exempt Whether all taxes are removed from the cart.
+		 * @param array $context   vat_number (normalised, '' when none), vat_type
+		 *                         (registered non-EU prefix or ''), billing_country,
+		 *                         shipping_country, destination_country,
+		 *                         destination_postcode, shop_base_country.
+		 */
+		$is_exempt = (bool) apply_filters(
+			'eu_vat_guard_exemption_decision',
+			$is_exempt,
+			array(
+				'vat_number'           => ! empty( $vat ) ? VAT_Guard_Helper::normalize_vat_number( $vat ) : '',
+				'vat_type'             => ! empty( $vat ) ? VAT_Guard_Helper::get_vat_number_type( $vat ) : '',
+				'billing_country'      => $billing_country,
+				'shipping_country'     => $shipping_country,
+				'destination_country'  => $country_to_check,
+				'destination_postcode' => strtoupper( (string) $destination_postcode ),
+				'shop_base_country'    => $shop_base_country,
+			)
+		);
+
+		$this->set_customer_vat_exempt_status( $is_exempt );
+
+		return $is_exempt;
     }
 
     /**
@@ -682,9 +737,8 @@ class VAT_Guard
             return;
         }
 
-        $vat_country = VAT_Guard_Helper::get_vat_woocommerce_country($vat);
-        $shop_base_country = wc_get_base_location()['country'];
-        if (!empty($vat) && $vat_country && $vat_country !== $shop_base_country) {
+		$shop_base_country = wc_get_base_location()['country'];
+		if ( ! in_array( $shop_base_country, VAT_Guard_Helper::get_vat_woocommerce_countries( $vat ), true ) ) {
             WC()->customer->set_is_vat_exempt(true);
         } else {
             WC()->customer->set_is_vat_exempt(false);
@@ -699,7 +753,8 @@ class VAT_Guard
         parse_str($post_data, $data);
 
 		if ( ! isset( $data['ship_to_different_address'] ) || '1' !== $data['ship_to_different_address'] ) {
-			$data['shipping_country'] = '';
+			$data['shipping_country']  = '';
+			$data['shipping_postcode'] = '';
 		}
 		$input = $this->get_classic_checkout_vat_input( $data );
 
@@ -729,6 +784,16 @@ class VAT_Guard
         if ($vat) {
             echo '<p><strong>' . esc_html__('VAT Number', 'eu-vat-guard-for-woocommerce') . ':</strong> ' . esc_html($vat) . '</p>';
         }
+
+		// Legal-basis note for bases that have one (e.g. exports); EU reverse charge keeps today's email.
+		$note = VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ? VAT_Guard_Helper::get_order_vat_basis_note( $order ) : '';
+		if ( '' !== $note ) {
+			if ( $plain_text ) {
+				echo esc_html( $note ) . "\n";
+			} else {
+				echo '<p>' . esc_html( $note ) . '</p>';
+			}
+		}
     }
 
 
@@ -803,9 +868,10 @@ class VAT_Guard
         }
 
         $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
+		$is_exempt  = VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ? 'yes' : '';
 
-        if (empty($vat_number)) {
+		// Orders exempt without a number (consumer exports) still show their note.
+		if ( empty( $vat_number ) && 'yes' !== $is_exempt ) {
             return;
         }
 
@@ -814,7 +880,7 @@ class VAT_Guard
         // If block checkout is enabled and VAT is exempt, only show exemption status
         if ($block_checkout_enabled && $is_exempt === 'yes') {
             echo '<div class="woocommerce-order-vat-exemption" style="margin: 20px 0; padding: 15px; background: #e7f7e7; border: 1px solid #46b450; border-radius: 4px; display: inline-block;">';
-            echo '<p style="color: #00a32a; font-weight: bold; margin: 0;">✓ ' . esc_html(VAT_Guard_Helper::get_exemption_message()) . '</p>';
+            echo '<p style="color: #00a32a; font-weight: bold; margin: 0;">✓ ' . esc_html( VAT_Guard_Helper::get_order_exemption_message( $order ) ) . '</p>';
             echo '</div>';
             return;
         }
@@ -825,15 +891,17 @@ class VAT_Guard
             echo '<h2 class="woocommerce-column__title">' . esc_html__('VAT Information', 'eu-vat-guard-for-woocommerce') . '</h2>';
             echo '<table class="woocommerce-table woocommerce-table--customer-details shop_table customer_details">';
             echo '<tbody>';
-            echo '<tr>';
-            echo '<th>' . esc_html(VAT_Guard_Helper::get_vat_label()) . ':</th>';
-            echo '<td>' . esc_html($vat_number) . '</td>';
-            echo '</tr>';
+			if ( ! empty( $vat_number ) ) {
+				echo '<tr>';
+				echo '<th>' . esc_html( VAT_Guard_Helper::get_vat_label() ) . ':</th>';
+				echo '<td>' . esc_html( $vat_number ) . '</td>';
+				echo '</tr>';
+			}
 
             if ($is_exempt === 'yes') {
                 echo '<tr>';
                 echo '<th>' . esc_html__('VAT Status', 'eu-vat-guard-for-woocommerce') . ':</th>';
-                echo '<td style="color: #00a32a; font-weight: bold;">✓ ' . esc_html(VAT_Guard_Helper::get_exemption_message()) . '</td>';
+                echo '<td style="color: #00a32a; font-weight: bold;">✓ ' . esc_html( VAT_Guard_Helper::get_order_exemption_message( $order ) ) . '</td>';
                 echo '</tr>';
             }
 
@@ -873,7 +941,7 @@ class VAT_Guard
         echo '<p><strong>' . esc_html(VAT_Guard_Helper::get_vat_label()) . ':</strong> ' . esc_html($vat_number) . '</p>';
 
         if ($is_exempt === 'yes') {
-            echo '<p style="color: #00a32a; font-weight: bold; margin: 0;">✓ ' . esc_html(VAT_Guard_Helper::get_exemption_message()) . '</p>';
+            echo '<p style="color: #00a32a; font-weight: bold; margin: 0;">✓ ' . esc_html( VAT_Guard_Helper::get_order_exemption_message( $order ) ) . '</p>';
         }
 
         echo '</div>';
@@ -904,10 +972,7 @@ class VAT_Guard
             $order = wc_get_order($order_id);
             if ($order) {
                 // Check if this order was previously VAT exempt
-                $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-                $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-                if ($is_exempt === 'yes' && !empty($vat_number)) {
+                if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
                     // Restore VAT exemption status from order data
                     if (WC()->customer) {
                         WC()->customer->set_is_vat_exempt(true);
@@ -986,10 +1051,7 @@ class VAT_Guard
         }
 
         // Check if this order was previously VAT exempt
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-        $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-        if ($is_exempt === 'yes' && !empty($vat_number)) {
+        if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             // Restore VAT exemption status from order data
             if (WC()->customer) {
                 WC()->customer->set_is_vat_exempt(true);
@@ -1059,10 +1121,7 @@ class VAT_Guard
             $order = wc_get_order($order_id);
             if ($order) {
                 // Check if order should be VAT exempt but customer isn't marked as exempt
-                $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-                $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-                if ($is_exempt === 'yes' && !empty($vat_number)) {
+                if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
                     if (WC()->customer && !WC()->customer->get_is_vat_exempt()) {
                         // Force restore exemption status
                         WC()->customer->set_is_vat_exempt(true);
@@ -1097,9 +1156,8 @@ class VAT_Guard
             $shipping_country = WC()->customer->get_shipping_country();
             
             // Quick check for cross-border transaction
-            $vat_country = VAT_Guard_Helper::get_vat_woocommerce_country($vat_number);
-            $shop_base_country = wc_get_base_location()['country'];
-            $should_be_exempt = !empty($vat_number) && $vat_country && $vat_country !== $shop_base_country;
+			$shop_base_country = wc_get_base_location()['country'];
+			$should_be_exempt  = ! in_array( $shop_base_country, VAT_Guard_Helper::get_vat_woocommerce_countries( $vat_number ), true );
 
             if ($should_be_exempt && !WC()->customer->get_is_vat_exempt()) {
                 // Re-validate and set exemption
@@ -1134,10 +1192,7 @@ class VAT_Guard
         }
 
         // Check if this order was VAT exempt
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-        $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-        if ($is_exempt === 'yes' && !empty($vat_number)) {
+        if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             // Restore VAT exemption status
             if (WC()->customer) {
                 WC()->customer->set_is_vat_exempt(true);
@@ -1163,10 +1218,7 @@ class VAT_Guard
         }
 
         // Check if this order was VAT exempt
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-        $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-        if ($is_exempt === 'yes' && !empty($vat_number)) {
+        if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             // Restore VAT exemption status
             if (WC()->customer) {
                 WC()->customer->set_is_vat_exempt(true);
@@ -1198,10 +1250,7 @@ class VAT_Guard
         }
 
         // Check if this order was VAT exempt
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-        $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-
-        if ($is_exempt === 'yes' && !empty($vat_number)) {
+        if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             // Restore VAT exemption status
             if (WC()->customer) {
                 WC()->customer->set_is_vat_exempt(true);
@@ -1242,10 +1291,9 @@ class VAT_Guard
 
         // Check if EU VAT Guard has determined this order should be VAT exempt
         $eu_vat_guard_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-        $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
 
         // If EU VAT Guard has explicitly set exemption status, use that
-        if ($eu_vat_guard_exempt === 'yes' && !empty($vat_number)) {
+		if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             return true;
         } elseif ($eu_vat_guard_exempt === 'no') {
             return false;

@@ -87,10 +87,9 @@ class VAT_Guard_Admin
         }
 
         // Show current exemption status if applicable
-        $is_exempt = $order && $order->get_id() ? $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT) : '';
-        if ($is_exempt === 'yes') {
-            echo '<p style="color: #00a32a; font-weight: bold; margin: 5px 0;">✓ ' . esc_html(VAT_Guard_Helper::get_exemption_message()) . '</p>';
-        }
+		if ( $order && $order->get_id() && VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
+			echo '<p style="color: #00a32a; font-weight: bold; margin: 5px 0;">✓ ' . esc_html( VAT_Guard_Helper::get_order_exemption_message( $order ) ) . '</p>';
+		}
     }
 
 
@@ -140,6 +139,7 @@ class VAT_Guard_Admin
 		$is_exempt = VAT_Guard_Helper::is_order_eligible_for_vat_exemption( $order, $vat_number );
 		$order->update_meta_data( EU_VAT_GUARD_META_ORDER_EXEMPT, $is_exempt ? 'yes' : 'no' );
 		$order->update_meta_data( 'is_vat_exempt', $is_exempt ? 'yes' : 'no' );
+		VAT_Guard_Helper::update_order_vat_basis( $order, $is_exempt );
 		$order->save();
 
 		if ( '' !== $vat_number ) {

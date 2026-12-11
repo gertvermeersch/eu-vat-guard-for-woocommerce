@@ -348,7 +348,49 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
             10,
             1
         );
+
+		// Record the exemption and its legal basis, also for exemptions without a VAT number.
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'save_order_vat_exemption' ), 10, 2 );
+		add_action( 'woocommerce_store_api_checkout_order_processed', array( $this, 'notify_order_vat_exemption' ), 20, 1 );
     }
+
+	/**
+	 * Store the exemption and legal basis the cart was calculated with.
+	 *
+	 * Runs after WooCommerce persisted the additional fields, before the order is saved.
+	 * Orders without a VAT number and without an exemption get no meta, as before.
+	 *
+	 * @param \WC_Order         $order   Checkout order.
+	 * @param \WP_REST_Request $request Checkout request.
+	 */
+	public function save_order_vat_exemption( $order, $request ) {
+		$is_exempt = WC()->customer && WC()->customer->get_is_vat_exempt();
+		if ( ! $is_exempt && '' === VAT_Guard_Helper::get_order_vat_number( $order ) ) {
+			$order->delete_meta_data( VAT_Guard_Helper::META_ORDER_VAT_BASIS );
+			return;
+		}
+
+		$order->update_meta_data( EU_VAT_GUARD_META_ORDER_EXEMPT, $is_exempt ? 'yes' : 'no' );
+		$order->update_meta_data( 'is_vat_exempt', $is_exempt ? 'yes' : 'no' );
+		VAT_Guard_Helper::update_order_vat_basis( $order, $is_exempt );
+	}
+
+	/**
+	 * Notify extensions of an exempt block checkout order, as classic checkout does.
+	 *
+	 * @param \WC_Order $order Placed order.
+	 */
+	public function notify_order_vat_exemption( $order ) {
+		if ( ! $order instanceof \WC_Order || ! VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
+			return;
+		}
+
+		$this->main_class->fire_exemption_applied(
+			$order,
+			VAT_Guard_Helper::get_order_vat_number( $order ),
+			VAT_Guard_Helper::get_order_vat_basis( $order )
+		);
+	}
 
     /**
      * Setup block checkout scripts
@@ -692,9 +734,8 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
         }
 
         // Check country matching
-        $vat_country = substr(strtoupper(str_replace([' ', '-', '.'], '', $vat)), 0, 2);
-        $vat_woocommerce_country = VAT_Guard_Helper::vat_country_to_woocommerce_country($vat_country);
-        if (!empty($billing_country) && strtoupper($billing_country) !== $vat_woocommerce_country) {
+		$vat_countries = VAT_Guard_Helper::get_vat_woocommerce_countries( $vat );
+		if ( ! empty( $billing_country ) && ! in_array( strtoupper( $billing_country ), $vat_countries, true ) ) {
             return new WP_REST_Response(array(
                 'valid' => false,
                 'exempt' => false,
@@ -704,7 +745,7 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
 
         // Check if VAT exempt
         $shop_base_country = wc_get_base_location()['country'];
-        $is_exempt = !empty($vat) && $vat_woocommerce_country && $vat_woocommerce_country !== $shop_base_country;
+		$is_exempt         = ! in_array( $shop_base_country, $vat_countries, true );
 
         return new WP_REST_Response(array(
             'valid' => true,

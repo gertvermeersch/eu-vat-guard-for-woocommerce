@@ -8,6 +8,104 @@ if (!defined('ABSPATH')) {
 
 class VAT_Guard_Helper
 {
+	/**
+	 * VAT prefixes validated by this plugin: the EU member states, plus XI for
+	 * Northern Ireland (goods trade under the Windsor Framework).
+	 */
+	const EU_VAT_PREFIXES = array( 'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'EL', 'ES', 'FI', 'FR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'XI' );
+
+	/**
+	 * Order meta key holding the legal basis of the order's VAT treatment.
+	 */
+	const META_ORDER_VAT_BASIS = '_eu_vat_guard_order_vat_basis';
+
+	/**
+	 * Basis recorded for an exemption based on a valid EU VAT number.
+	 */
+	const BASIS_EU_REVERSE_CHARGE = 'eu_reverse_charge';
+
+	/**
+	 * Basis recorded for an exemption without a VAT number when no extension names one.
+	 */
+	const BASIS_EXEMPT = 'exempt';
+
+	/**
+	 * Remove separators and uppercase a VAT number, as entered by a customer.
+	 *
+	 * @param string $vat VAT or business number.
+	 * @return string
+	 */
+	public static function normalize_vat_number( $vat ) {
+		return strtoupper( str_replace( array( ' ', '-', '.' ), '', (string) $vat ) );
+	}
+
+	/**
+	 * Get the additional (non-EU) number types registered by extensions.
+	 *
+	 * Filter `eu_vat_guard_vat_number_types` receives an array keyed by number
+	 * prefix (e.g. 'NO', 'GB', 'CHE'). Each entry needs:
+	 * - 'countries': WooCommerce country codes the number belongs to.
+	 * - 'validate':  callable( string $vat ): true|\WP_Error, given the normalised
+	 *                number. It replaces the EU format check and VIES entirely.
+	 * EU prefixes cannot be overridden. Longer prefixes are matched first.
+	 *
+	 * @return array<string, array{countries: string[], validate: callable}>
+	 */
+	public static function get_vat_number_types() {
+		$types = apply_filters( 'eu_vat_guard_vat_number_types', array() );
+		$valid = array();
+		foreach ( is_array( $types ) ? $types : array() as $prefix => $type ) {
+			$prefix = strtoupper( (string) $prefix );
+			if ( ! preg_match( '/^[A-Z]{2,3}$/', $prefix ) || in_array( $prefix, self::EU_VAT_PREFIXES, true ) ) {
+				continue;
+			}
+			if ( ! is_array( $type ) || empty( $type['countries'] ) || ! isset( $type['validate'] ) || ! is_callable( $type['validate'] ) ) {
+				continue;
+			}
+			$valid[ $prefix ] = array(
+				'countries' => array_values( array_map( 'strtoupper', (array) $type['countries'] ) ),
+				'validate'  => $type['validate'],
+			);
+		}
+		uksort(
+			$valid,
+			static function ( $a, $b ) {
+				return strlen( $b ) - strlen( $a );
+			}
+		);
+
+		return $valid;
+	}
+
+	/**
+	 * Get the registered non-EU number type a VAT number belongs to.
+	 *
+	 * @param string $vat VAT or business number.
+	 * @return string Registered prefix, or '' for EU (and unknown) numbers.
+	 */
+	public static function get_vat_number_type( $vat ) {
+		$vat = self::normalize_vat_number( $vat );
+		foreach ( array_keys( self::get_vat_number_types() ) as $prefix ) {
+			if ( 0 === strpos( $vat, $prefix ) ) {
+				return $prefix;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get the country prefix of a VAT number: a registered type's prefix, or the first two letters.
+	 *
+	 * @param string $vat VAT or business number.
+	 * @return string
+	 */
+	public static function get_vat_prefix( $vat ) {
+		$type = self::get_vat_number_type( $vat );
+
+		return '' !== $type ? $type : substr( self::normalize_vat_number( $vat ), 0, 2 );
+	}
+
     /**
      * Convert a VAT country prefix to the matching WooCommerce country code.
      *
@@ -20,27 +118,61 @@ class VAT_Guard_Helper
     public static function vat_country_to_woocommerce_country($vat_country)
     {
         $vat_country = strtoupper($vat_country);
-        $map         = array(
-            'EL' => 'GR',
-            'XI' => 'GB',
-        );
+		$map = apply_filters(
+			'eu_vat_guard_vat_country_map',
+			array(
+				'EL' => 'GR',
+				'XI' => 'GB',
+			)
+		);
 
-        return $map[$vat_country] ?? $vat_country;
+		return is_array( $map ) && isset( $map[ $vat_country ] ) ? (string) $map[ $vat_country ] : $vat_country;
     }
+
+	/**
+	 * Get all WooCommerce countries a VAT number belongs to.
+	 *
+	 * EU numbers belong to one country. A registered type may cover several,
+	 * e.g. Swiss UIDs (CHE) are used by businesses in Switzerland and Liechtenstein.
+	 *
+	 * @param string $vat VAT or business number.
+	 * @return string[]
+	 */
+	public static function get_vat_woocommerce_countries( $vat ) {
+		$type = self::get_vat_number_type( $vat );
+		if ( '' !== $type ) {
+			return self::get_vat_number_types()[ $type ]['countries'];
+		}
+
+		return array( self::vat_country_to_woocommerce_country( substr( self::normalize_vat_number( $vat ), 0, 2 ) ) );
+	}
 
     /**
      * Get the WooCommerce country code represented by a VAT number.
+     *
+     * For numbers covering several countries this is the first one; use
+     * get_vat_woocommerce_countries() for country checks.
      *
      * @param string $vat VAT number.
      * @return string WooCommerce country code.
      */
     public static function get_vat_woocommerce_country($vat)
     {
-        $vat = strtoupper(str_replace([' ', '-', '.'], '', $vat));
-        $vat_country = substr($vat, 0, 2);
-
-        return self::vat_country_to_woocommerce_country($vat_country);
+		return self::get_vat_woocommerce_countries( $vat )[0];
     }
+
+	/**
+	 * Error shown for an invalid number: mentions business numbers once non-EU types are registered.
+	 *
+	 * @return string
+	 */
+	public static function get_invalid_vat_message() {
+		if ( empty( self::get_vat_number_types() ) ) {
+			return __( 'Please enter a valid EU VAT number.', 'eu-vat-guard-for-woocommerce' );
+		}
+
+		return __( 'Please enter a valid VAT or business number.', 'eu-vat-guard-for-woocommerce' );
+	}
 
     /**
      * Validate EU VAT number structure and optionally VIES check
@@ -51,41 +183,23 @@ class VAT_Guard_Helper
      */
     public static function is_valid_eu_vat_number($vat, &$error_message = null)
     {
-        $vat = strtoupper(str_replace([' ', '-', '.'], '', $vat));
-        $require_vies = get_option('eu_vat_guard_require_vies', 0);
-        $eu_countries = [
-            'AT',
-            'BE',
-            'BG',
-            'CY',
-            'CZ',
-            'DE',
-            'DK',
-            'EE',
-            'EL',
-            'ES',
-            'FI',
-            'FR',
-            'HR',
-            'HU',
-            'IE',
-            'IT',
-            'LT',
-            'LU',
-            'LV',
-            'MT',
-            'NL',
-            'PL',
-            'PT',
-            'RO',
-            'SE',
-            'SI',
-            'SK',
-            'XI', // Northern Ireland (goods trade under the Windsor Framework).
-        ];
-        $country = substr($vat, 0, 2);
-		if ( ! in_array( $country, $eu_countries, true ) ) {
-			$error_message = __( 'Please enter a valid EU VAT number.', 'eu-vat-guard-for-woocommerce' );
+		$vat          = self::normalize_vat_number( $vat );
+		$require_vies = get_option( 'eu_vat_guard_require_vies', 0 );
+
+		// Registered non-EU number types replace the EU format check and VIES entirely.
+		$type = self::get_vat_number_type( $vat );
+		if ( '' !== $type ) {
+			$result = call_user_func( self::get_vat_number_types()[ $type ]['validate'], $vat );
+			if ( true === $result ) {
+				return true;
+			}
+			$error_message = is_wp_error( $result ) && '' !== $result->get_error_message() ? $result->get_error_message() : self::get_invalid_vat_message();
+			return false;
+		}
+
+		$country = substr( $vat, 0, 2 );
+		if ( ! in_array( $country, self::EU_VAT_PREFIXES, true ) ) {
+			$error_message = self::get_invalid_vat_message();
 			return false;
 		}
         // VAT number regex patterns for all EU countries
@@ -173,20 +287,7 @@ class VAT_Guard_Helper
 	 * @return bool
 	 */
 	public static function is_order_eligible_for_vat_exemption( $order, $vat_number ) {
-		if ( '' === $vat_number || get_option( EU_VAT_GUARD_OPTION_DISABLE_EXEMPTION, false ) ) {
-			return false;
-		}
-
-		$vat_country      = self::get_vat_woocommerce_country( $vat_number );
-		$billing_country  = strtoupper( $order->get_billing_country() );
-		$shipping_country = strtoupper( $order->get_shipping_country() );
-		$base_location    = wc_get_base_location();
-
-		if ( $vat_country !== $billing_country || $vat_country === $base_location['country'] ) {
-			return false;
-		}
-
-		if ( '' !== $shipping_country && $vat_country !== $shipping_country ) {
+		if ( get_option( EU_VAT_GUARD_OPTION_DISABLE_EXEMPTION, false ) ) {
 			return false;
 		}
 
@@ -198,7 +299,131 @@ class VAT_Guard_Helper
 			}
 		}
 
-		return true;
+		$billing_country  = strtoupper( $order->get_billing_country() );
+		$shipping_country = strtoupper( $order->get_shipping_country() );
+		$base_country     = wc_get_base_location()['country'];
+		$is_exempt        = false;
+
+		if ( '' !== $vat_number ) {
+			$vat_countries = self::get_vat_woocommerce_countries( $vat_number );
+			$is_exempt     = in_array( $billing_country, $vat_countries, true )
+				&& ! in_array( $base_country, $vat_countries, true )
+				&& ( '' === $shipping_country || in_array( $shipping_country, $vat_countries, true ) );
+		}
+
+		$use_shipping = '' !== $shipping_country;
+
+		return (bool) apply_filters(
+			'eu_vat_guard_exemption_decision',
+			$is_exempt,
+			array(
+				'vat_number'           => '' !== $vat_number ? self::normalize_vat_number( $vat_number ) : '',
+				'vat_type'             => '' !== $vat_number ? self::get_vat_number_type( $vat_number ) : '',
+				'billing_country'      => $billing_country,
+				'shipping_country'     => $shipping_country,
+				'destination_country'  => $use_shipping ? $shipping_country : $billing_country,
+				'destination_postcode' => strtoupper( (string) ( $use_shipping ? $order->get_shipping_postcode() : $order->get_billing_postcode() ) ),
+				'shop_base_country'    => $base_country,
+				'order'                => $order,
+			)
+		);
+	}
+
+	/**
+	 * Whether this plugin exempted the order.
+	 *
+	 * An exemption counts when it rests on a VAT number, or on a recorded legal
+	 * basis (e.g. an export to a consumer, decided by an extension).
+	 *
+	 * @param \WC_Order $order Order to check.
+	 * @return bool
+	 */
+	public static function is_order_exempt_by_plugin( $order ) {
+		if ( 'yes' !== $order->get_meta( EU_VAT_GUARD_META_ORDER_EXEMPT ) ) {
+			return false;
+		}
+
+		return '' !== self::get_order_vat_number( $order ) || '' !== self::get_order_vat_basis( $order );
+	}
+
+	/**
+	 * Get the legal basis recorded on an order.
+	 *
+	 * @param \WC_Order $order Order to read.
+	 * @return string Basis key, or '' when none is recorded.
+	 */
+	public static function get_order_vat_basis( $order ) {
+		$basis = $order->get_meta( self::META_ORDER_VAT_BASIS );
+
+		return is_string( $basis ) ? $basis : '';
+	}
+
+	/**
+	 * Determine and store the legal basis of an order's VAT treatment.
+	 *
+	 * Default: a valid VAT number gives `eu_reverse_charge`; an exemption without
+	 * one gives `exempt`; no exemption gives no basis. Extensions name other bases
+	 * (e.g. `export`, `outside_scope`) through `eu_vat_guard_order_vat_basis`.
+	 * The order is not saved here.
+	 *
+	 * @param \WC_Order $order     Order to update.
+	 * @param bool      $is_exempt Whether the order is VAT exempt.
+	 * @return string Stored basis key, or '' when the meta was removed.
+	 */
+	public static function update_order_vat_basis( $order, $is_exempt ) {
+		$basis = '';
+		if ( $is_exempt ) {
+			$basis = '' !== self::get_order_vat_number( $order ) ? self::BASIS_EU_REVERSE_CHARGE : self::BASIS_EXEMPT;
+		}
+		$basis = sanitize_key( (string) apply_filters( 'eu_vat_guard_order_vat_basis', $basis, $order, (bool) $is_exempt ) );
+
+		if ( '' === $basis ) {
+			$order->delete_meta_data( self::META_ORDER_VAT_BASIS );
+		} else {
+			$order->update_meta_data( self::META_ORDER_VAT_BASIS, $basis );
+		}
+
+		return $basis;
+	}
+
+	/**
+	 * Invoice notes per legal basis, shown instead of the generic exemption message.
+	 *
+	 * Filter `eu_vat_guard_vat_basis_notes` adds notes for extension bases. Bases
+	 * without a note (including `eu_reverse_charge`) show the exemption message
+	 * configured in the settings.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_vat_basis_notes() {
+		$notes = apply_filters( 'eu_vat_guard_vat_basis_notes', array() );
+
+		return is_array( $notes ) ? array_filter( array_map( 'strval', $notes ) ) : array();
+	}
+
+	/**
+	 * Get the basis note of an order, if its basis has one.
+	 *
+	 * @param \WC_Order $order Order to read.
+	 * @return string Note, or '' when the basis has none.
+	 */
+	public static function get_order_vat_basis_note( $order ) {
+		$notes = self::get_vat_basis_notes();
+		$basis = self::get_order_vat_basis( $order );
+
+		return '' !== $basis && isset( $notes[ $basis ] ) ? $notes[ $basis ] : '';
+	}
+
+	/**
+	 * Exemption text for an order: its basis note, or the configured exemption message.
+	 *
+	 * @param \WC_Order $order Order to read.
+	 * @return string
+	 */
+	public static function get_order_exemption_message( $order ) {
+		$note = self::get_order_vat_basis_note( $order );
+
+		return '' !== $note ? $note : self::get_exemption_message();
 	}
 
 	/**

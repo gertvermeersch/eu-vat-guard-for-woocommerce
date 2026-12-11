@@ -134,12 +134,10 @@ class VAT_Guard_PDF_Integration
             return;
         }
 
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-
-        if ($is_exempt === 'yes') {
+		if ( VAT_Guard_Helper::is_order_exempt_by_plugin( $order ) ) {
             echo '<tr class="vat-exempt-status">';
             echo '<th>' . esc_html__('VAT Status', 'eu-vat-guard-for-woocommerce') . '</th>';
-            echo '<td><strong style="color: #46b450;">' . esc_html(VAT_Guard_Helper::get_exemption_message()) . '</strong></td>';
+            echo '<td><strong style="color: #46b450;">' . esc_html( VAT_Guard_Helper::get_order_exemption_message( $order ) ) . '</strong></td>';
             echo '</tr>';
         }
     }
@@ -154,13 +152,12 @@ class VAT_Guard_PDF_Integration
     {
         $vat_guard = VAT_Guard::instance();
         $vat_number = VAT_Guard_Helper::get_order_vat_number($order);
-        $is_exempt = $order->get_meta(EU_VAT_GUARD_META_ORDER_EXEMPT);
-
         return [
             'vat_number' => $vat_number,
-            'is_exempt' => $is_exempt === 'yes',
+			'is_exempt'         => VAT_Guard_Helper::is_order_exempt_by_plugin( $order ),
             'vat_label' => VAT_Guard_Helper::get_vat_label(),
-            'exemption_message' => VAT_Guard_Helper::get_exemption_message()
+			'exemption_message' => VAT_Guard_Helper::get_order_exemption_message( $order ),
+			'vat_basis'         => VAT_Guard_Helper::get_order_vat_basis( $order ),
         ];
     }
 

@@ -41,12 +41,14 @@ require_once __DIR__ . '/vat-number-test.php';
 require_once __DIR__ . '/vat-exemption-test.php';
 require_once __DIR__ . '/order-storage-test.php';
 require_once __DIR__ . '/rate-data-test.php';
+require_once __DIR__ . '/non-eu-hooks-test.php';
 
 $eu_vat_guard_suites = array(
 	'VAT Number Tests'    => new Stormlabs\EUVATGuard\Tests\VAT_Number_Test(),
 	'VAT Exemption Tests' => new Stormlabs\EUVATGuard\Tests\VAT_Exemption_Test(),
 	'Order Storage Tests' => new Stormlabs\EUVATGuard\Tests\Order_Storage_Test(),
 	'Rate Data Tests'     => new Stormlabs\EUVATGuard\Tests\Rate_Data_Test(),
+	'Non-EU Hook Tests'   => new Stormlabs\EUVATGuard\Tests\Non_EU_Hooks_Test(),
 );
 
 echo "\n";
