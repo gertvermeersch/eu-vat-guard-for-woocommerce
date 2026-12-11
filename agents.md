@@ -285,11 +285,11 @@ Do not remove or rename any of the custom hooks without updating the Pro plugin.
 
 All 27 EU member states: AT, BE, BG, CY, CZ, DE, DK, EE, ES, FI, FR, GR, HR, HU, IE, IT, LT, LU, LV, MT, NL, PL, PT, RO, SE, SI, SK
 
-Plus Northern Ireland (`XI` prefix), which follows EU VAT rules for goods under the Windsor Framework. `XI` maps to WooCommerce country `GB` and is checked in VIES like EU numbers. The free plugin deliberately does not check that delivery is in Northern Ireland (postcode `BT…`): a delivery to Great Britain is an export instead of an intra-community supply, but the customer pays no VAT either way, and the free plugin records no legal basis. That distinction is planned for Pro (see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-b2b-requirements.md`, §8a). `GB` numbers are not accepted.
+Plus Northern Ireland (`XI` prefix), which follows EU VAT rules for goods under the Windsor Framework. `XI` maps to WooCommerce country `GB` and is checked in VIES like EU numbers. The free plugin deliberately does not check that delivery is in Northern Ireland (postcode `BT…`): a delivery to Great Britain is an export instead of an intra-community supply, but the customer pays no VAT either way, and the free plugin records no legal basis. That distinction is planned for Pro (see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-requirements.md`, §8a). `GB` numbers are not accepted.
 
 Each country has a specific regex pattern for VAT format validation in `VAT_Guard_Helper::is_valid_eu_vat_number()`.
 
-Non-EU countries (Norway, UK, Switzerland) are planned as a Pro feature; see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-b2b-rules.md`.
+Non-EU countries (Norway, UK, Switzerland) are planned as a Pro feature; see `eu-vat-guard-for-woocommerce-pro/docs/non-eu-destinations-rules.md`.
 
 ---
 
