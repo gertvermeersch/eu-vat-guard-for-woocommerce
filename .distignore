@@ -10,6 +10,7 @@
 /languages/README.md
 /languages/compile-translations.php
 /tests
+/.githooks
 /build
 /dist
 /node_modules
