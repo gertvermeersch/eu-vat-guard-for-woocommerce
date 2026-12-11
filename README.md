@@ -119,9 +119,13 @@ php compile-translations.php
 This plugin uses:
 - **Text Domain**: `eu-vat-guard-for-woocommerce`
 - **Plugin Slug**: `eu-vat-guard-for-woocommerce`
-- **Stable Tag**: `1.5.5`
+- **Stable Tag**: `1.5.6`
 
 ## Changelog
+
+### Version 1.5.6 — 11 December 2026
+
+- **Fixed**: Customers see an error message again when a VAT number is rejected by a cached VIES result (Pro) or by a validation add-on, instead of an empty error
 
 ### Version 1.5.5 — 11 December 2026
 

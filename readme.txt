@@ -5,7 +5,7 @@ Requires: woocommerce
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.5.5
+Stable tag: 1.5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,9 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 4. VAT information displayed in order admin
 
 == Changelog ==
+
+= 1.5.6 =
+* **Fixed** - Customers see an error message again when a VAT number is rejected by a cached VIES result (Pro) or by a validation add-on, instead of an empty error
 
 = 1.5.5 =
 * **New** - Northern Ireland (XI) VAT numbers are accepted, validated in VIES and exempted like EU VAT numbers (billing country United Kingdom)
@@ -256,6 +259,9 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 * Admin settings interface
 
 == Upgrade Notice ==
+
+= 1.5.6 =
+Shows an error message again when a VAT number is rejected by a cached VIES result.
 
 = 1.5.5 =
 Adds support for Northern Ireland (XI) VAT numbers.

@@ -126,6 +126,12 @@ class VAT_Guard_Helper
         // Short-circuit hook — allows Pro plugin (or others) to return a cached result
         $pre = apply_filters('eu_vat_guard_pre_validate_vat_number', null, $vat);
         if ($pre !== null) {
+            if (!$pre) {
+                // Same message as a live check, so a cached VIES rejection reads the same.
+                $error_message = $require_vies
+                    ? __('This VAT number is not valid according to the VIES service.', 'eu-vat-guard-for-woocommerce')
+                    : __('Please enter a valid EU VAT number.', 'eu-vat-guard-for-woocommerce');
+            }
             return (bool) $pre;
         }
 
@@ -149,6 +155,9 @@ class VAT_Guard_Helper
 
         // Allow Pro plugin to enhance VAT validation
         $enhanced_result = apply_filters('eu_vat_guard_validate_vat_number', true, $vat, $country);
+        if (!$enhanced_result) {
+            $error_message = __('Please enter a valid EU VAT number.', 'eu-vat-guard-for-woocommerce');
+        }
 
         return $enhanced_result;
     }

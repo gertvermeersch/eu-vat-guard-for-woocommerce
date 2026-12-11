@@ -240,8 +240,11 @@ class VAT_Number_Test extends Test_Case {
 				add_filter( 'eu_vat_guard_pre_validate_vat_number', $filter, PHP_INT_MAX );
 				try {
 					$this->assert_same( true, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123456789' ), 'filter returns true' );
+					// A cached "invalid" (Pro's VIES cache) must still explain why.
 					$answer = false;
-					$this->assert_same( false, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123456789' ), 'filter returns false' );
+					$error  = null;
+					$this->assert_same( false, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123456789', $error ), 'filter returns false' );
+					$this->assert_true( ! empty( $error ), 'Rejected by pre-validate filter without an error message' );
 					// A badly formatted number is rejected before the filter runs.
 					$answer = true;
 					$this->assert_same( false, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123' ), 'bad format with filter true' );
@@ -265,7 +268,9 @@ class VAT_Number_Test extends Test_Case {
 				$filter = '__return_false';
 				add_filter( 'eu_vat_guard_validate_vat_number', $filter, PHP_INT_MAX );
 				try {
-					$this->assert_same( false, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123456789' ), 'filtered result' );
+					$error = null;
+					$this->assert_same( false, VAT_Guard_Helper::is_valid_eu_vat_number( 'DE123456789', $error ), 'filtered result' );
+					$this->assert_true( ! empty( $error ), 'Rejected by validate filter without an error message' );
 				} finally {
 					remove_filter( 'eu_vat_guard_validate_vat_number', $filter, PHP_INT_MAX );
 				}
