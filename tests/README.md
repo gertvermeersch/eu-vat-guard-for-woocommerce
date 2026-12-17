@@ -19,7 +19,7 @@ Exit code `0` = all passed, `1` = a test failed. The git `pre-push` hook (`.gith
 | `vat-exemption-test.php` | Checkout exemption decision (cross-border, domestic, country mismatch, local pickup, settings) and order-level eligibility |
 | `order-storage-test.php` | VAT number and exemption saved on the order, hooks fired for Pro |
 | `rate-data-test.php` | EU VAT rate table: all member states present, rates plausible |
-| `non-eu-hooks-test.php` | Hooks for Pro's non-EU destinations: number-type registry, country sets, exemption decision filter (with and without a VAT number), legal basis and notes on orders |
+| `non-eu-hooks-test.php` | Hooks for Pro's non-EU destinations: guest VAT restoration, cart exemption changes, hidden VAT fields, number-type registry, country sets, exemption decision filter (with and without a VAT number), legal basis and notes on orders |
 | `test-case.php` | Shared base class: results, assertions, setting overrides |
 | `run-tests.php` | CLI runner |
 

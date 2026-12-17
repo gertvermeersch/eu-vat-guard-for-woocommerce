@@ -39,7 +39,7 @@
   - See [VAT rates and upgrade instructions](VAT-RATES-INFO.md) for official sources, import presets and product/region limits
 
 - **WooCommerce Integration**
-  - Classic checkout restores VAT from the current WooCommerce session for guests and logged-in users, with saved account VAT data as a fallback.
+  - Classic and Block checkout restore VAT from the current WooCommerce session for guests and logged-in users, with saved account VAT data as a fallback.
   - VAT number is saved to the order and displayed in the WooCommerce admin order screen and order emails.
 
 - **Admin Settings Page**
@@ -78,7 +78,7 @@ Release checks run on WordPress 7.2 RC3, WooCommerce 11.3.1 and PHP 8.4.27. Olde
 
 ### Classic checkout field customization
 
-In **EU VAT Guard → Settings**, enable **Hide VAT number until a company name is entered** to show the VAT field only for customers with a billing company name. Disable **Require Company Name** if private customers should also be able to check out. **Require VAT Number** then applies only when a company name is present. Clearing the company removes VAT exemption and excludes the VAT value from the order; the browser keeps the typed VAT value so it can be restored when the company is entered again.
+In **EU VAT Guard → Settings**, enable **Hide VAT number until a company name is entered** to show the VAT field only for customers with a billing company name. Disable **Require Company Name** if private customers should also be able to check out. **Require VAT Number** then applies only when a company name is present. Clearing the company removes business treatment and excludes the VAT value from the order. The browser keeps the typed value for re-entry. Consumer export rules can still apply. The company requirement applies to both checkout types.
 
 In **Advanced**, set **Company Name Placeholder** and **VAT Number Placeholder** independently of their labels. Empty settings retain the existing label-based placeholders. Enable **Remove placeholder text from the company and VAT fields** to remove both placeholders. Custom placeholders support WPML translation. These options apply to classic checkout.
 

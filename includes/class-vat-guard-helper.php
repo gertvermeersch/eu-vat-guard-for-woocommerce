@@ -253,7 +253,12 @@ class VAT_Guard_Helper
         if ($require_vies) {
             $ignore_vies_error = get_option('eu_vat_guard_ignore_vies_error', 0);
             $number = substr($vat, 2);
-            $vies_result = VAT_Guard_VIES::check_vat($country, $number);
+			// Several totals passes can share a SOAP lookup within this request.
+			static $lookups = array();
+			if ( ! array_key_exists( $vat, $lookups ) ) {
+				$lookups[ $vat ] = VAT_Guard_VIES::check_vat( $country, $number );
+			}
+			$vies_result = $lookups[ $vat ];
             if ($vies_result === false) {
                 $error_message = __('This VAT number is not valid according to the VIES service.', 'eu-vat-guard-for-woocommerce');
                 return false;

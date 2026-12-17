@@ -465,7 +465,7 @@ class VAT_Guard_Admin
                         <label
                             for="eu_vat_guard_require_company"><?php esc_html_e('Make company name a required field', 'eu-vat-guard-for-woocommerce'); ?></label>
                         <p class="description">
-                            <?php esc_html_e('Warning: This does not have effect on the block based checkout. You need to manually enable the Company name field in the block editor.', 'eu-vat-guard-for-woocommerce'); ?>
+                            <?php esc_html_e('Applies to Classic and Block checkout. Leave unchecked to allow private customers to check out.', 'eu-vat-guard-for-woocommerce'); ?>
                         </p>
                     </td>
                 </tr>
@@ -484,7 +484,7 @@ class VAT_Guard_Admin
 						<input type="hidden" name="eu_vat_guard_hide_vat_without_company" value="0" />
 						<input type="checkbox" id="eu_vat_guard_hide_vat_without_company" name="eu_vat_guard_hide_vat_without_company" value="1" <?php checked( '1', get_option( 'eu_vat_guard_hide_vat_without_company', '0' ) ); ?> />
 						<label for="eu_vat_guard_hide_vat_without_company"><?php esc_html_e( 'Hide VAT number until a company name is entered', 'eu-vat-guard-for-woocommerce' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Classic checkout only. Without a company name, VAT is not required and VAT exemption is removed. To allow private customers to check out, also disable Require Company Name. If Require VAT Number is enabled, VAT remains required for customers who enter a company name.', 'eu-vat-guard-for-woocommerce' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Classic checkout only. Without a company name, the customer is treated as a private buyer. To allow private customers to check out, also disable Require Company Name. If Require VAT Number is enabled, VAT remains required for customers who enter a company name.', 'eu-vat-guard-for-woocommerce' ); ?></p>
 					</td>
 				</tr>
 				<tr>

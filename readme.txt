@@ -83,6 +83,10 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 
 == Changelog ==
 
+= Unreleased =
+* Restore the guest VAT number on Block checkout reload and recalculate exemption after cart edits.
+* Apply the company requirement to both checkout types and allow private buyers with hidden VAT fields to qualify for consumer export treatment.
+
 = 1.5.6 =
 * **Fixed** - Customers see an error message again when a VAT number is rejected by a cached VIES result (Pro) or by a validation add-on, instead of an empty error
 

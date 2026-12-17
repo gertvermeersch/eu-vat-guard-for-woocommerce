@@ -65,6 +65,8 @@ class Non_EU_Hooks_Test extends Test_Case {
 		// Checkout decision.
 		$this->test_che_number_billing_countries();
 		$this->test_decision_filter_without_vat();
+		$this->test_hidden_consumer_vat();
+		$this->test_block_cart_updates();
 		$this->test_decision_filter_not_run();
 		$this->test_order_eligibility_filter();
 
@@ -75,6 +77,89 @@ class Non_EU_Hooks_Test extends Test_Case {
 		$this->test_order_exemption_override();
 
 		return $this->results;
+	}
+
+	private function test_hidden_consumer_vat() {
+		$this->run_hook_test(
+			'Private Classic buyer still receives a consumer decision',
+			function () {
+				$this->set_options( array( 'eu_vat_guard_hide_vat_without_company' => '1', 'eu_vat_guard_require_vat' => '1' ) );
+				$seen = null;
+				$this->filter( 'eu_vat_guard_exemption_decision', static function ( $result, $context ) use ( &$seen ) {
+					$seen = $context['vat_number'];
+					return true;
+				}, 2 );
+				$previous = WC()->session ? WC()->session->get( EU_VAT_GUARD_META_ORDER_VAT ) : null;
+				$exempt   = WC()->customer && WC()->customer->get_is_vat_exempt();
+				try {
+					$guard = clone VAT_Guard::instance();
+					$data  = $guard->prepare_checkout_vat_exemption(
+						array( 'billing_country' => 'NO', 'billing_company' => '', EU_VAT_GUARD_META_ORDER_VAT => 'NO123456789' )
+					);
+					$this->assert_same( '', $seen, 'consumer decision with stale number removed' );
+					$this->assert_same( '', $data[ EU_VAT_GUARD_META_ORDER_VAT ], 'posted number cleared' );
+				} finally {
+					if ( WC()->session ) {
+						WC()->session->set( EU_VAT_GUARD_META_ORDER_VAT, $previous );
+					}
+					if ( WC()->customer ) {
+						WC()->customer->set_is_vat_exempt( $exempt );
+					}
+				}
+				return 'Conditional field preserves consumer decisions';
+			}
+		);
+	}
+
+	private function test_block_cart_updates() {
+		$this->run_hook_test(
+			'Block guest VAT restoration and cart recalculation',
+			function () {
+				if ( ! class_exists( '\\Stormlabs\\EUVATGuard\\VAT_Guard_Block_Integration' ) ) {
+					throw new Skip_Test( 'Blocks disabled' );
+				}
+				$old = array( WC()->session, WC()->customer, WC()->cart );
+				try {
+					WC()->session  = new \WC_Session_Handler();
+					WC()->customer = new \WC_Customer();
+					WC()->customer->set_billing_country( 'NO' );
+					WC()->cart = new class extends \WC_Cart {
+						public function __construct() {}
+						public function is_empty() { return false; }
+						public function get_cart() { return array(); }
+					};
+					$block = new \Stormlabs\EUVATGuard\VAT_Guard_Block_Integration( VAT_Guard::instance() );
+					WC()->customer->set_is_vat_exempt( true );
+					$block->refresh_cart_exemption( WC()->cart );
+					$this->assert_same( true, WC()->customer->get_is_vat_exempt(), 'unrelated cart unchanged' );
+					$remove = true;
+					$this->filter( 'eu_vat_guard_exemption_decision', static function () use ( &$remove ) {
+						return $remove;
+					} );
+					foreach ( array( 'NO123456789', '' ) as $number ) {
+						WC()->session->set( EU_VAT_GUARD_META_ORDER_VAT, $number );
+						$this->assert_same( $number, $block->preload_vat_field( null, 'other', WC()->customer ), 'session default' );
+					}
+					foreach ( array( true, false ) as $remove ) {
+						$block->refresh_cart_exemption( WC()->cart );
+						$this->assert_same( $remove, WC()->customer->get_is_vat_exempt(), 'updated cart' );
+					}
+					$request = new \WP_REST_Request( 'POST', '/wc/store/v1/checkout' );
+					$this->set_options( array( 'eu_vat_guard_require_company' => '1' ) );
+					try {
+						$block->handle_checkout_customer_update_store_api( WC()->customer, $request );
+						throw new \Exception( 'Missing company accepted' );
+					} catch ( \Automattic\WooCommerce\StoreApi\Exceptions\RouteException $error ) {
+						$this->assert_same( 'eu_vat_guard_company_required', $error->getErrorCode(), 'missing company' );
+					}
+					$this->set_options( array( 'eu_vat_guard_require_company' => '0' ) );
+					$block->handle_checkout_customer_update_store_api( WC()->customer, $request );
+				} finally {
+					list( WC()->session, WC()->customer, WC()->cart ) = $old;
+				}
+				return 'Restores guest edits, clears and re-evaluates exemption';
+			}
+		);
 	}
 
 	/**
@@ -93,6 +178,7 @@ class Non_EU_Hooks_Test extends Test_Case {
 						'eu_vat_guard_require_vies'      => '0',
 						'eu_vat_guard_require_vat'       => '0',
 						'eu_vat_guard_disable_exemption' => '0',
+						'eu_vat_guard_pro_non_eu_no_enabled' => '0',
 					)
 				);
 				try {

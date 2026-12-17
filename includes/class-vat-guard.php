@@ -490,13 +490,8 @@ class VAT_Guard
 	 * @return bool Whether VAT exemption applies.
 	 */
 	private function validate_classic_checkout_vat_input( $input, &$error_messages ) {
-		if ( $input['vat_hidden'] ) {
-			$this->set_customer_vat_exempt_status( false );
-			return false;
-		}
-
 		// WooCommerce's unconditional required check is disabled in conditional mode.
-		if ( get_option( 'eu_vat_guard_hide_vat_without_company', '0' ) && get_option( 'eu_vat_guard_require_vat', 1 ) && '' === trim( $input['vat'] ) ) {
+		if ( ! $input['vat_hidden'] && get_option( 'eu_vat_guard_hide_vat_without_company', '0' ) && get_option( 'eu_vat_guard_require_vat', 1 ) && '' === trim( $input['vat'] ) ) {
 			$error_messages[] = __( 'Please enter your VAT number.', 'eu-vat-guard-for-woocommerce' );
 			$this->set_customer_vat_exempt_status( false );
 			return false;
@@ -508,7 +503,8 @@ class VAT_Guard
 			$input['shipping_country'],
 			$error_messages,
 			$input['shipping_methods'],
-			$input['postcodes']
+			$input['postcodes'],
+			$input['vat_hidden']
 		);
 	}
 
@@ -572,10 +568,11 @@ class VAT_Guard
 	 * @param array      $error_messages   Validation error messages, passed by reference.
 	 * @param array|null $shipping_methods Explicit shipping choices, or null to use the request/session.
 	 * @param array|null $postcodes        Explicit 'billing' and 'shipping' postcodes, or null to use the customer.
+	 * @param bool $vat_hidden Whether Classic hides the VAT field for a private buyer.
 	 * @return bool True if VAT exempt, false otherwise.
 	 */
-	public function validate_and_set_vat_exemption( $vat, $billing_country = '', $shipping_country = '', &$error_messages = array(), $shipping_methods = null, $postcodes = null ) {
-        $require_vat = get_option('eu_vat_guard_require_vat', 1);
+	public function validate_and_set_vat_exemption( $vat, $billing_country = '', $shipping_country = '', &$error_messages = array(), $shipping_methods = null, $postcodes = null, $vat_hidden = false ) {
+        $require_vat = ! $vat_hidden && get_option('eu_vat_guard_require_vat', 1);
 
         // Initialize error messages array if not provided
         if (!is_array($error_messages)) {

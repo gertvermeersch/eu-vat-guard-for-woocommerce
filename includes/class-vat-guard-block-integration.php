@@ -302,6 +302,10 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
      */
     private function setup_block_checkout_hooks()
     {
+		add_action( 'woocommerce_cart_loaded_from_session', array( $this, 'refresh_cart_exemption' ), 20 );
+		add_action( 'woocommerce_before_calculate_totals', array( $this, 'refresh_cart_exemption' ), 20 );
+		add_filter( 'pre_option_woocommerce_checkout_company_field', array( $this, 'company_visibility' ) );
+
         // Handle VAT number updates and exemption status
         add_action(
             'woocommerce_set_additional_field_value',
@@ -530,6 +534,13 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
 		}
 
 		$this->update_store_api_vat_exemption();
+		if ( 'POST' === $request->get_method() && get_option( 'eu_vat_guard_require_company', 1 ) && '' === trim( $customer->get_billing_company() ) ) {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
+				'eu_vat_guard_company_required',
+				esc_html__( 'Please enter your company name.', 'eu-vat-guard-for-woocommerce' ),
+				400
+			);
+		}
 		if ( 'POST' === $request->get_method() && ! empty( $this->store_api_vat_errors ) ) {
 			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException(
 				'eu_vat_guard_vat_validation',
@@ -599,21 +610,65 @@ class VAT_Guard_Block_Integration implements IntegrationInterface
 
 
 
-    /**
-     * Preload VAT field with user data
-     */
-    public function preload_vat_field($value, $group, $wc_object)
-    {
-        if (is_user_logged_in()) {
-            $vat = get_user_meta(get_current_user_id(), EU_VAT_GUARD_META_VAT_NUMBER, true);
-            if (!empty($vat)) {
-                return $vat;
-            }
-        }
-        //$this->trigger_frontend_refresh();
-        return $value;
-    }
+	/** Keep the checkout address schema and the Store API in sync. */
+	public function company_visibility( $value ) {
+		if ( ! $this->is_store_request() && ! ( did_action( 'wp' ) && is_checkout() && has_block( 'woocommerce/checkout' ) ) ) {
+			return $value;
+		}
+		return get_option( 'eu_vat_guard_require_company', 1 ) ? 'required' : 'optional';
+	}
 
+	private function is_store_request() {
+		return method_exists( WC(), 'is_store_api_request' ) && WC()->is_store_api_request();
+	}
+
+	/**
+	 * Cart edits and restored carts can change treatment without an address update.
+	 * Classic AJAX uses posted addresses and shipping methods in its own hooks.
+	 */
+	public function refresh_cart_exemption( $cart ) {
+		if ( ! WC()->session || ! WC()->customer || WC()->cart !== $cart || $cart->is_empty() ) {
+			return;
+		}
+		$store = $this->is_store_request();
+		if ( ! $store && ( wp_doing_ajax() || is_admin() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) ) {
+			return;
+		}
+		if ( null === $this->get_current_vat_number() ) {
+			// Leave unrelated carts (including other plugins' exemptions) alone.
+			$destination = WC()->customer->get_shipping_country() ?: WC()->customer->get_billing_country();
+			if ( ! apply_filters( 'eu_vat_guard_refresh_consumer_cart', false, $destination ) ) {
+				return;
+			}
+		}
+		if ( ! $store && doing_action( 'woocommerce_cart_loaded_from_session' ) && ! did_action( 'wp' ) ) {
+			// WordPress has not resolved the requested page yet.
+			add_action( 'wp', array( $this, 'refresh_checkout_page' ), 30 );
+			return;
+		}
+
+		$before = WC()->customer->get_is_vat_exempt();
+		$this->update_store_api_vat_exemption();
+		if ( doing_action( 'woocommerce_cart_loaded_from_session' ) && $before !== WC()->customer->get_is_vat_exempt() ) {
+			// WooCommerce recalculates after this action when cached totals are absent.
+			WC()->session->set( 'cart_totals', null );
+		}
+	}
+
+	/** Refresh cached totals on checkout and cart pages only. */
+	public function refresh_checkout_page() {
+		if ( WC()->cart && ( is_cart() || is_checkout() ) && ! is_order_received_page() && ! is_wc_endpoint_url( 'order-pay' ) ) {
+			WC()->cart->calculate_totals();
+		}
+	}
+
+	/** Prefer checkout edits, including an explicit clear, to saved account data. */
+	public function preload_vat_field( $value, $group, $wc_object ) {
+		if ( ! $wc_object instanceof \WC_Customer || $wc_object !== WC()->customer ) {
+			return $value;
+		}
+		return $this->main_class->preload_checkout_fields( $value, EU_VAT_GUARD_META_ORDER_VAT );
+	}
 
     /**
      * Validate VAT field for block checkout
