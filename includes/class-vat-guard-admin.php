@@ -393,10 +393,11 @@ class VAT_Guard_Admin
             if (!$pro_active && $active_tab !== 'go-pro'): ?>
             <div class="vat-guard-pro-banner">
                 <span class="vat-guard-pro-banner-text">
-                    ⚡ <?php esc_html_e('Take your VAT compliance further — Evidence Tracking, OSS Reporting, Customer Management & more.', 'eu-vat-guard-for-woocommerce'); ?>
+                    <strong><?php esc_html_e( 'Selling to Norway?', 'eu-vat-guard-for-woocommerce' ); ?></strong>
+                    <?php esc_html_e( 'The Norway update for EU VAT Guard Pro adds organisation number validation and VAT handling for business and consumer sales.', 'eu-vat-guard-for-woocommerce' ); ?>
                 </span>
-                <a href="https://store.stormlabs.be" target="_blank" class="vat-guard-pro-banner-btn">
-                    <?php esc_html_e('Upgrade to Pro', 'eu-vat-guard-for-woocommerce'); ?> &rarr;
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=eu-vat-guard&tab=go-pro#vat-guard-norway' ) ); ?>" class="vat-guard-pro-banner-btn">
+                    <?php esc_html_e( 'Explore Norway support', 'eu-vat-guard-for-woocommerce' ); ?> &rarr;
                 </a>
             </div>
             <?php endif;
@@ -887,6 +888,19 @@ class VAT_Guard_Admin
             </h3>
 
             <div class="vat-guard-pro-features-grid">
+
+                <div class="vat-guard-pro-feature-card" id="vat-guard-norway">
+                    <div class="vat-guard-pro-feature-icon-wrap" aria-hidden="true">🇳🇴</div>
+                    <h4 class="vat-guard-pro-feature-title">
+                        <?php esc_html_e( 'Selling to Norway', 'eu-vat-guard-for-woocommerce' ); ?>
+                    </h4>
+                    <p class="vat-guard-pro-feature-desc">
+                        <?php esc_html_e( 'Validate Norwegian organisation numbers at checkout, apply VAT treatment for goods and services, keep export evidence, and track consumer sales against the Norwegian registration threshold.', 'eu-vat-guard-for-woocommerce' ); ?>
+                    </p>
+                    <p class="vat-guard-pro-feature-desc">
+                        <?php esc_html_e( 'Requires EU VAT Guard 1.6.0 or later and the Pro update for Norway. For VOEC-registered shops, consumer orders use your WooCommerce tax settings.', 'eu-vat-guard-for-woocommerce' ); ?>
+                    </p>
+                </div>
 
                 <div class="vat-guard-pro-feature-card">
                     <div class="vat-guard-pro-feature-icon-wrap">🗂️</div>

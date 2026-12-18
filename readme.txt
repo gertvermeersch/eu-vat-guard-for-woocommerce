@@ -5,7 +5,7 @@ Requires: woocommerce
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.5.6
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,10 @@ No, VIES validation is optional. You can use format-only validation or enable re
 
 Yes, the plugin automatically applies VAT exemptions for valid B2B transactions between different EU countries.
 
+= Can I use EU VAT Guard when selling to Norway? =
+
+The Norway update for EU VAT Guard Pro adds Norwegian organisation number validation, VAT handling for business and consumer orders, export evidence, and a registration threshold warning. It requires the free plugin version 1.6.0 or later. For VOEC-registered shops, consumer orders use your WooCommerce tax settings. See the **Go Pro** tab in the plugin for details.
+
 == Screenshots ==
 
 1. Admin settings page with easy configuration options
@@ -83,9 +87,12 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 
 == Changelog ==
 
-= Unreleased =
-* Restore the guest VAT number on Block checkout reload and recalculate exemption after cart edits.
-* Apply the company requirement to both checkout types and allow private buyers with hidden VAT fields to qualify for consumer export treatment.
+= 1.6.0 =
+* Added extension hooks for the Norway update for EU VAT Guard Pro, along with a link to the Norway features from the Free settings page.
+* Fixed guest VAT numbers disappearing when Block checkout reloads.
+* Recalculate the VAT exemption when products are added to or removed from the cart.
+* Apply the Require Company Name setting to both Classic and Block checkout.
+* Allow the Norway update for Pro to apply consumer export treatment when Classic checkout hides the VAT number field.
 
 = 1.5.6 =
 * **Fixed** - Customers see an error message again when a VAT number is rejected by a cached VIES result (Pro) or by a validation add-on, instead of an empty error
@@ -263,6 +270,9 @@ Yes, the plugin automatically applies VAT exemptions for valid B2B transactions 
 * Admin settings interface
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Improves checkout VAT recalculation, restores guest VAT numbers in Blocks, and adds support for the Norway update for EU VAT Guard Pro. The Require Company Name setting now also applies to Block checkout.
 
 = 1.5.6 =
 Shows an error message again when a VAT number is rejected by a cached VIES result.

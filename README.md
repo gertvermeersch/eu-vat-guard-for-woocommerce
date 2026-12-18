@@ -74,7 +74,7 @@
 - PHP 8.2+
 - PHP SOAP extension (`ext-soap`), required only when VIES validation is enabled
 
-Release checks run on WordPress 7.2 RC3, WooCommerce 11.3.1 and PHP 8.4.27. Older minimum versions are not covered by this release's test run.
+The 1.6.0 release checks ran on WordPress 7.2, WooCommerce 11.4.1 and PHP 8.4.28.
 
 ### Classic checkout field customization
 
@@ -119,9 +119,16 @@ php compile-translations.php
 This plugin uses:
 - **Text Domain**: `eu-vat-guard-for-woocommerce`
 - **Plugin Slug**: `eu-vat-guard-for-woocommerce`
-- **Stable Tag**: `1.5.6`
+- **Stable Tag**: `1.6.0`
 
 ## Changelog
+
+### Version 1.6.0
+
+- Added the extension hooks required by the Norway update for EU VAT Guard Pro and highlighted the Norway features in the Free settings.
+- Restored guest VAT numbers after a Block checkout reload and refreshed the VAT exemption on cart edits.
+- Applied the Require Company Name setting to both Classic and Block checkout.
+- Preserved consumer export treatment when Classic checkout hides the VAT field.
 
 ### Version 1.5.6 — 11 December 2026
 
