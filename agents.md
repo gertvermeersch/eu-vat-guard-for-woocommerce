@@ -4,7 +4,7 @@
 
 EU VAT Guard for WooCommerce is a free WordPress plugin that handles B2B EU VAT number validation, WooCommerce checkout integration, and reverse-charge VAT exemption. It is the required dependency for the companion Pro plugin (`eu-vat-guard-for-woocommerce-pro`).
 
-**Current version:** 1.6.0
+**Current version:** 1.6.1
 **Text domain:** `eu-vat-guard-for-woocommerce`
 **Main plugin file:** `vat-guard-woocommerce.php`
 **Plugin constant prefix:** `EU_VAT_GUARD_`
@@ -234,7 +234,7 @@ All options use `get_option()` / `update_option()` with these keys:
 ## Admin Menu
 
 **Menu slug:** `eu-vat-guard`
-**Icon:** `dashicons-shield-alt`
+**Icon:** `assets/images/vat-guard-menu-icon.png`
 **Capability:** `manage_options`
 
 Tabs:

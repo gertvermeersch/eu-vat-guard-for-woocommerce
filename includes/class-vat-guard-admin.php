@@ -336,7 +336,7 @@ class VAT_Guard_Admin
             'manage_woocommerce',
             'eu-vat-guard',
             array($this, 'admin_page'),
-            'dashicons-shield-alt',
+            EU_VAT_GUARD_PLUGIN_URL . 'assets/images/vat-guard-menu-icon.png',
             56
         );
 
@@ -371,7 +371,8 @@ class VAT_Guard_Admin
             <?php
             VAT_Guard_Admin_UI::page_header(
                 __('EU VAT Guard for WooCommerce', 'eu-vat-guard-for-woocommerce'),
-                '🛡️'
+                '',
+                EU_VAT_GUARD_PLUGIN_URL . 'assets/images/vat-guard-admin-logo.png'
             );
 
             VAT_Guard_Admin_UI::support_banner(

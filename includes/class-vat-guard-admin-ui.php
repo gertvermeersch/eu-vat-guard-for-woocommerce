@@ -48,11 +48,14 @@ class VAT_Guard_Admin_UI {
      *
      * @param string $title Page title
      * @param string $icon Icon emoji (optional)
+     * @param string $logo_url Header logo URL (optional)
      */
-    public static function page_header($title, $icon = '🛡️') {
+    public static function page_header($title, $icon = '🛡️', $logo_url = '') {
         ?>
         <h1 class="vat-guard-page-title">
-            <?php if ($icon): ?>
+            <?php if ($logo_url): ?>
+                <img src="<?php echo esc_url($logo_url); ?>" width="48" height="48" alt="">
+            <?php elseif ($icon): ?>
                 <span class="vat-guard-icon"><?php echo esc_html($icon); ?></span>
             <?php endif; ?>
             <?php echo esc_html($title); ?>

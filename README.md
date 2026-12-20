@@ -119,9 +119,13 @@ php compile-translations.php
 This plugin uses:
 - **Text Domain**: `eu-vat-guard-for-woocommerce`
 - **Plugin Slug**: `eu-vat-guard-for-woocommerce`
-- **Stable Tag**: `1.6.0`
+- **Stable Tag**: `1.6.1`
 
 ## Changelog
+
+### Version 1.6.1
+
+- Added the new EU VAT Guard shield logo to the WordPress admin menu and plugin settings page.
 
 ### Version 1.6.0
 
