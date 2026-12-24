@@ -104,31 +104,6 @@
     border-bottom: 1px solid #ddd;
 }
 
-/* Support Banner */
-.vat-guard-support-banner {
-    background: #e7f7e7;
-    border-left: 4px solid #46b450;
-    padding: 16px 24px;
-    margin: 24px 0 32px 0;
-    font-size: 1.1em;
-    line-height: 1.6;
-}
-
-.vat-guard-support-link {
-    color: #2271b1;
-    text-decoration: none;
-    font-weight: 600;
-    margin: 0 4px;
-}
-
-.vat-guard-support-link:hover {
-    text-decoration: underline;
-}
-
-.vat-guard-separator {
-    margin: 0 4px;
-}
-
 /* Status Badges */
 .vat-guard-status-badge {
     display: inline-flex;
@@ -263,6 +238,19 @@
     color: #ffd166;
 }
 
+.vat-guard-pro-banner-new {
+    display: block;
+    margin-top: 4px;
+    font-weight: 400;
+}
+
+.vat-guard-pro-banner-new a,
+.vat-guard-pro-banner-new a:hover,
+.vat-guard-pro-banner-new a:focus {
+    color: #fff;
+    text-decoration: underline;
+}
+
 .vat-guard-pro-banner-btn {
     display: inline-block;
     background: #f0a500;
@@ -283,6 +271,27 @@
     color: #fff;
     text-decoration: none;
     transform: translateY(-1px);
+}
+
+/* Paid setup service offer */
+.vat-guard-service-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    background: #fff;
+    border: 1px solid #c3c4c7;
+    border-left: 4px solid #2271b1;
+    padding: 16px 24px;
+    margin: 24px 0;
+}
+
+.vat-guard-service-banner-text {
+    flex: 1;
+    min-width: 200px;
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 /* Go Pro nav tab */
@@ -476,11 +485,6 @@
     
     .vat-guard-box {
         padding: 15px 18px;
-    }
-    
-    .vat-guard-support-banner {
-        padding: 12px 18px;
-        font-size: 1em;
     }
     
     .vat-guard-action-buttons {

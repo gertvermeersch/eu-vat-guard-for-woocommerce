@@ -119,9 +119,15 @@ php compile-translations.php
 This plugin uses:
 - **Text Domain**: `eu-vat-guard-for-woocommerce`
 - **Plugin Slug**: `eu-vat-guard-for-woocommerce`
-- **Stable Tag**: `1.6.1`
+- **Stable Tag**: `1.6.2`
 
 ## Changelog
+
+### Version 1.6.2
+
+- Added an offer for fixed-price help with your shop's EU VAT setup to the plugin's admin pages.
+- Removed the support and review bar from the top of the settings page; both links remain on the Help tab.
+- The settings page banner for Pro shows the main Pro features again, alongside the Norway update.
 
 ### Version 1.6.1
 

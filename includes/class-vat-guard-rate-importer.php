@@ -437,6 +437,8 @@ class VAT_Guard_Rate_Importer
         <div class="wrap">
             <h1><?php esc_html_e('EU VAT Rate Importer', 'eu-vat-guard-for-woocommerce'); ?></h1>
 
+			<?php VAT_Guard_Admin_UI::service_banner( 'rate-importer' ); ?>
+
             <div class="vat-importer-notice">
 				<p><?php esc_html_e( 'Import EU VAT rates verified on 12 October 2026 into your WooCommerce tax settings. Updating the plugin does not change existing tax rates. After importing, review and remove obsolete rates in WooCommerce tax settings.', 'eu-vat-guard-for-woocommerce' ); ?>
                 </p>

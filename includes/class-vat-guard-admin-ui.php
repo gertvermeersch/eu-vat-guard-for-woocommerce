@@ -193,29 +193,35 @@ class VAT_Guard_Admin_UI {
         <?php
     }
 
-    /**
-     * Render support banner
-     *
-     * @param string $message Banner message
-     * @param array $links Array of links with 'url', 'label', 'target'
-     */
-    public static function support_banner($message, $links = array()) {
-        ?>
-        <div class="vat-guard-support-banner">
-            <?php echo esc_html($message); ?>
-            <?php foreach ($links as $link): ?>
-                <a href="<?php echo esc_url($link['url']); ?>" 
-                   <?php echo isset($link['target']) ? 'target="' . esc_attr($link['target']) . '"' : ''; ?>
-                   class="vat-guard-support-link">
-                    <?php echo esc_html($link['label']); ?>
-                </a>
-                <?php if ($link !== end($links)): ?>
-                    <span class="vat-guard-separator"><?php esc_html_e('or', 'eu-vat-guard-for-woocommerce'); ?></span>
-                <?php endif; ?>
-            <?php endforeach; ?>
-        </div>
-        <?php
-    }
+	/**
+	 * Render the paid EU VAT setup service offer.
+	 *
+	 * Only shown on the plugin's own admin pages, for Free and Pro users.
+	 *
+	 * @param string $placement Where the offer is shown; added to the link so enquiries can be traced.
+	 */
+	public static function service_banner( $placement ) {
+		$url = add_query_arg(
+			array(
+				'utm_source'   => 'eu-vat-guard',
+				'utm_medium'   => 'plugin',
+				'utm_campaign' => 'vat-setup-service',
+				'utm_content'  => $placement,
+			),
+			'https://stormlabs.be/contact/'
+		);
+		?>
+		<div class="vat-guard-service-banner">
+			<span class="vat-guard-service-banner-text">
+				<strong><?php esc_html_e( 'Need help with your shop\'s EU VAT setup?', 'eu-vat-guard-for-woocommerce' ); ?></strong>
+				<?php esc_html_e( 'We\'ll fix it for a fixed price.', 'eu-vat-guard-for-woocommerce' ); ?>
+			</span>
+			<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener" class="button button-primary">
+				<?php esc_html_e( 'Ask for a quote', 'eu-vat-guard-for-woocommerce' ); ?>
+			</a>
+		</div>
+		<?php
+	}
 
     /**
      * Render status badge

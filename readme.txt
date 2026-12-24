@@ -5,7 +5,7 @@ Requires: woocommerce
 Requires at least: 5.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,6 +86,11 @@ The Norway update for EU VAT Guard Pro adds Norwegian organisation number valida
 4. VAT information displayed in order admin
 
 == Changelog ==
+
+= 1.6.2 =
+* Added an offer for fixed-price help with your shop's EU VAT setup to the plugin's admin pages.
+* Removed the support and review bar from the top of the settings page. Both links remain on the Help tab.
+* The settings page banner for Pro shows the main Pro features again, alongside the Norway update.
 
 = 1.6.1 =
 * Added the new EU VAT Guard shield logo to the WordPress admin menu and plugin settings page.
@@ -273,6 +278,9 @@ The Norway update for EU VAT Guard Pro adds Norwegian organisation number valida
 * Admin settings interface
 
 == Upgrade Notice ==
+
+= 1.6.2 =
+Adds an offer for fixed-price EU VAT setup help to the plugin's admin pages. No changes to checkout or VAT validation.
 
 = 1.6.1 =
 Adds the new EU VAT Guard shield logo to the WordPress admin menu and plugin settings page.

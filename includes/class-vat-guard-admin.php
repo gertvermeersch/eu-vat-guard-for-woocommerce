@@ -375,30 +375,23 @@ class VAT_Guard_Admin
                 EU_VAT_GUARD_PLUGIN_URL . 'assets/images/vat-guard-admin-logo.png'
             );
 
-            VAT_Guard_Admin_UI::support_banner(
-                __('Thank you for using VAT Guard for WooCommerce! Your support helps us keep improving.', 'eu-vat-guard-for-woocommerce'),
-                array(
-                    array(
-                        'url' => 'https://wordpress.org/support/plugin/eu-vat-guard-for-woocommerce/',
-                        'label' => __('Get Support', 'eu-vat-guard-for-woocommerce'),
-                        'target' => '_blank'
-                    ),
-                    array(
-                        'url' => 'https://wordpress.org/plugins/eu-vat-guard-for-woocommerce/#reviews',
-                        'label' => __('Leave a Review', 'eu-vat-guard-for-woocommerce'),
-                        'target' => '_blank'
-                    )
-                )
-            );
+			// Go Pro has its own call to action.
+			if ( 'go-pro' !== $active_tab ) {
+				VAT_Guard_Admin_UI::service_banner( $active_tab );
+			}
 
             if (!$pro_active && $active_tab !== 'go-pro'): ?>
             <div class="vat-guard-pro-banner">
                 <span class="vat-guard-pro-banner-text">
-                    <strong><?php esc_html_e( 'Selling to Norway?', 'eu-vat-guard-for-woocommerce' ); ?></strong>
-                    <?php esc_html_e( 'The Norway update for EU VAT Guard Pro adds organisation number validation and VAT handling for business and consumer sales.', 'eu-vat-guard-for-woocommerce' ); ?>
+                    ⚡ <?php esc_html_e('Take your VAT compliance further — Evidence Tracking, OSS Reporting, Customer Management & more.', 'eu-vat-guard-for-woocommerce'); ?>
+					<span class="vat-guard-pro-banner-new">
+						<strong><?php esc_html_e( 'New: selling to Norway.', 'eu-vat-guard-for-woocommerce' ); ?></strong>
+						<?php esc_html_e( 'Organisation number validation and VAT handling for business and consumer sales.', 'eu-vat-guard-for-woocommerce' ); ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=eu-vat-guard&tab=go-pro#vat-guard-norway' ) ); ?>"><?php esc_html_e( 'Explore Norway support', 'eu-vat-guard-for-woocommerce' ); ?></a>
+					</span>
                 </span>
-                <a href="<?php echo esc_url( admin_url( 'admin.php?page=eu-vat-guard&tab=go-pro#vat-guard-norway' ) ); ?>" class="vat-guard-pro-banner-btn">
-                    <?php esc_html_e( 'Explore Norway support', 'eu-vat-guard-for-woocommerce' ); ?> &rarr;
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=eu-vat-guard&tab=go-pro' ) ); ?>" class="vat-guard-pro-banner-btn">
+                    <?php esc_html_e( 'See all Pro features', 'eu-vat-guard-for-woocommerce' ); ?> &rarr;
                 </a>
             </div>
             <?php endif;
